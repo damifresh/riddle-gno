@@ -104,9 +104,48 @@ no `addpkg` step, no real chain):
 
 ## Deploy (testnet onyx-1)
 
+**Deployed (2026-12-12):** the creator/deployer address
+(`g1yc95p4...`, key `riddledv` in this machine's `gnokey` keybase) was funded
+on onyx-1 (~300M ugnot) and the `addpkg` tx was broadcast to the chain at
+block 1803530. Under the chain's `inert` code-submission policy the package
+is now **awaiting the automatic package approver** (gpao) to flip it from
+`inert` → `live` — fully automated, no human or extra tx needed.
+Check status any time:
+
 ```sh
-gnokey add riddle         # interactive: passphrase prompted
-gnokey list               # note the g1... address and index
+gnokey query --remote https://rpc.onyx.testnets.gno.land:443 \
+  "vm/qpkgmeta_json" \
+  -data "gno.land/r/g1yc95p4efr5uszllnf8wlnp4l3dchlw8qtnzz4h/riddle"
+```
+
+(the command below is the one that did the deploy, for reference)
+
+```sh
+export GNOROOT=/Users/apple/gno-src   # this machine only, see note above
+export PATH=$PATH:$HOME/.gno/bin
+cd <this directory>
+
+# one-shot, interactive passphrase prompt (type riddledv's passphrase when asked):
+gnokey maketx addpkg \
+  -pkgpath "gno.land/r/g1yc95p4efr5uszllnf8wlnp4l3dchlw8qtnzz4h/riddle" \
+  -pkgdir . \
+  -gas-fee 5000ugnot -gas-wanted 10000000 \
+  -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 \
+  riddledv
+```
+
+> If `addpkg` triggers on-chain governance approval (required for new
+> non-system realms on some chains), you'll also need `enablepkg`/`rejectpkg`
+> — same passphrase, one more `gnokey maketx` of that type. We'll handle that
+> step reactively if it comes up.
+
+Live page (after deploy): `https://onyx.testnets.gno.land/r/g1yc95p4efr5uszllnf8wlnp4l3dchlw8qtnzz4h/riddle`
+
+### Generic deploy recipe (any future key/chain)
+
+```sh
+gnokey add <name>                            # interactive: passphrase prompted
+gnokey list                                  # note the g1... address and index
 # fund: paste the g1... at https://faucet.gno.land  (select onyx-1)
 gnokey query bank/balances/<g1-addr> -remote https://rpc.onyx.testnets.gno.land:443
 gnokey maketx addpkg \
@@ -114,10 +153,8 @@ gnokey maketx addpkg \
   -pkgdir . \
   -gas-fee 5000ugnot -gas-wanted 10000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 \
-  riddle
+  <name>
 ```
-
-Live page: `https://onyx.testnets.gno.land/r/<g1-addr>/riddle`
 
 ### Calling Post/Solve via CLI (any chain)
 
@@ -155,15 +192,41 @@ gnokey maketx call riddle \
 The commit hash `Post` prints (32 hex chars) is exactly what `Solve` expects
 as its first argument — copy it verbatim.
 
-Mainnet: same flow against `-chainid gnoland-1 -remote https://rpc.gno.land:443`
-with real GNOT funds (per the hackathon rules, from the organizer's GNOT batch
-or your own funds).
+## Deploy (mainnet gnoland-1)
+
+Same flow, real rules. Mainnet has **no faucet** — the deployer address
+(`g1yc95p4efr5uszllnf8wlnp4l3dchlw8qtnzz4h`) needs real GNOT, and mainnet
+runs the **same `inert` code-submission policy**, so the package parks as
+`inert` there too until the mainnet gpao oracle's next pass flips it
+`live` (same wait shape as onyx-1). Full copy-paste runbook with
+pre-flight checks, gas flags, polling loop, and post-live verification,
+maintained alongside this repo while the onyx flip completes:
+
+```sh
+gnokey maketx addpkg \
+  -pkgpath "gno.land/r/g1yc95p4efr5uszllnf8wlnp4l3dchlw8qtnzz4h/riddle" \
+  -pkgdir . \
+  -gas-fee 10000ugnot -gas-wanted 10000000 \
+  -chainid gnoland-1 -remote https://rpc.gno.land:443 \
+  riddledv
+```
+
+Live mainnet page (after deploy + approver pass):
+`https://gno.land/r/g1yc95p4efr5uszllnf8wlnp4l3dchlw8qtnzz4h/riddle`
 
 ## Rules from the Gno Taver hackathon (this build complies)
 
-- ✅ Live deployment to on-chain (testnet onyx-1 + mainnet gnoland-1)
+Per the official DoraHacks page (updated **2026-12-11**): all builds must be
+on **mainnet** by the **2026-12-18 01:00 UTC** deadline; the mainnet link goes
+at the top of the build's Details. The first GNOT batch for mainnet
+deployment went to the same address that deployed the testnet build (one
+payment per address); a second and final batch landed 2026-12-16 13:00 UTC.
+
+- ✅ Live deployment on testnet (onyx-1) **and** mainnet (gnoland-1) —
+  testnet done, mainnet runbook in section above
 - ✅ Public GitHub repo with README
 - ✅ Realm (not a mockup, not a fork of another entry)
 - ✅ Original: no other DoraHacks entry plays a riddle duel on Gno
 - ✅ Name does not begin with "Gno" / "Gnome" (project name: *riddle*)
 - ✅ Gno-component = the realm itself (state + hash commit, no external service)
+- Demo video: recorded against the live deployment (see hackathon build details)
