@@ -55,6 +55,53 @@ gno test ./...
 `gno key` is not required for `gno test` (the test runtime provides a keyring
 locally). All tests must pass before deploy.
 
+> **Note (this machine only):** the installed `gno`/`gnodev`/`gnokey`
+> (v1.8.1 in `~/.gno/bin`) were built with `GNOROOT` hardcoded to a
+> build-machine path that doesn't exist on this laptop, so they fail to
+> resolve core stdlib packages (`bytes`, `errors`, …) until you point
+> `GNOROOT` at a real Gno source checkout:
+>
+> ```sh
+> export GNOROOT=/Users/apple/gno-src   # must contain gnovm/stdlibs + examples/
+> ```
+>
+> A full checkout already lives at `/Users/apple/gno-src/`, so that one export
+> is all that's needed. A vanilla install from the gno.land installer doesn't
+> need this.
+
+## Run a local dev node + gnoweb (play with the realm before deploying)
+
+```sh
+export GNOROOT=/Users/apple/gno-src   # see note above
+export PATH=$PATH:$HOME/.gno/bin
+cd <this directory>
+gnodev .
+```
+
+`gnodev` is an in-memory Gno.land node with a built-in gnoweb UI (no faucet,
+no `addpkg` step, no real chain):
+
+- It **auto-deploys this directory** to the path in `gnomod.toml`
+  (`gno.land/r/<dev-addr>/riddle`) as soon as it starts, and hot-reloads on
+  every `.gno` save while replaying earlier transactions so state survives.
+- **gnoweb is on by default**: open
+  `http://localhost:8888/r/<dev-addr>/riddle` (dev-addr is the
+  `creator` in `gnomod.toml`; the default deploy account is the pre-funded
+  `devtest`). Note: unlike the real onyx-1/mainnet URLs, the local dev node's
+  gnoweb does **not** expect the `gno.land/` prefix in the URL — it's implied
+  for a single-domain local node. Post/Solve/leaderboard work exactly as on
+  testnet.
+- Every key in your local `gnokey` keybase (`gnokey list`) is also
+  auto-prefunded, so you can submit from your own account instead of
+  `devtest` if you like.
+- Handy flags: `-v=true` (verbose), `-interactive=true` (terminal controls:
+  H help, A balances, R reload, Ctrl+E export state, Ctrl+R reset, Ctrl+C
+  quit), `-web-listener <addr>` (change the gnoweb port), `-no-web=true`
+  (gnoweb off, node only), `-deploy-key <name>` (use a different
+  pre-funded account as the deployer).
+- State is **in-memory only** — `Ctrl+C` wipes it. This is a dev/demo node,
+  not the real chain; testnet onyx-1 (below) is where the live demo lives.
+
 ## Deploy (testnet onyx-1)
 
 ```sh
@@ -71,6 +118,42 @@ gnokey maketx addpkg \
 ```
 
 Live page: `https://onyx.testnets.gno.land/r/<g1-addr>/riddle`
+
+### Calling Post/Solve via CLI (any chain)
+
+`Post` and `Solve` are **crossing** functions (first param is `cur realm`),
+so they're callable as normal user transactions — this is the *only* way to
+invoke them from gnoweb's action form, `gnokey maketx call`, or any real
+user tx (the VM rejects a non-crossing function at the `MsgCall` boundary
+before it ever runs a single line).
+
+Recommended gas/fee recipe for `gnokey maketx call` (works on the local
+`gnodev` node and matches onyx-1's gas-price rules of thumb): the chain
+requires `gas-fee ≥ gas-wanted / 1000` ugnot (i.e. a `1ugnot/1000gas`
+minimum block price), and `gas-wanted` should be a small margin above the
+actual `gas-used` reported by the node itself (visible in the first failed
+attempt's "suggested gas-wanted" hint):
+
+```sh
+# Post — typically lands around ~4-5M gas
+gnokey maketx call riddle \
+  --remote <rpc> -chainid <chainid> \
+  --pkgpath "gno.land/r/<g1-addr>/riddle" \
+  --func "Post" \
+  --args "What has a head but no body?" --args "alice" --args "classic demo" --args "a pin" \
+  --gas-fee 5000ugnot --gas-wanted 5000000
+
+# Solve — typically needs slightly more gas than Post (~5M+)
+gnokey maketx call riddle \
+  --remote <rpc> -chainid <chainid> \
+  --pkgpath "gno.land/r/<g1-addr>/riddle" \
+  --func "Solve" \
+  --args "<32-hex-commit-hash>" --args "a pin" \
+  --gas-fee 6000ugnot --gas-wanted 5600000
+```
+
+The commit hash `Post` prints (32 hex chars) is exactly what `Solve` expects
+as its first argument — copy it verbatim.
 
 Mainnet: same flow against `-chainid gnoland-1 -remote https://rpc.gno.land:443`
 with real GNOT funds (per the hackathon rules, from the organizer's GNOT batch

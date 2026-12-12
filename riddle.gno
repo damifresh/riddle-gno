@@ -109,7 +109,12 @@ func runeLen(s string) int {
 	return n
 }
 
-func Post(question, poster, why, answer string) (string, error) {
+// Post publications go through the standard user-transaction path
+// (gnoweb action form / gnokey maketx call), which requires the call to be
+// "crossing" — i.e. the first parameter is uverse.Realm (a.k.a. `realm`).
+// cur is the realm context; cur.Previous() yields the caller (the on-chain
+// address of whoever submitted this tx).
+func Post(cur realm, question, poster, why, answer string) (string, error) {
 	rt.AssertOriginCall()
 	if n := runeLen(question); n < minQuestion || n > maxQuestion {
 		return "", errors.New("riddle: question must be 3-200 runes")
@@ -142,7 +147,7 @@ func Post(question, poster, why, answer string) (string, error) {
 
 // Solve submits an answer for the round identified by its commit hash.
 // Returns (1, nil) on success; (0, err) otherwise.
-func Solve(hash, answer string) (int, error) {
+func Solve(cur realm, hash, answer string) (int, error) {
 	rt.AssertOriginCall()
 	v := rounds.Get(hash)
 	if v == nil {

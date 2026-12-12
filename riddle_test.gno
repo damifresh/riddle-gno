@@ -18,7 +18,7 @@ func TestPostAndSolve(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(alice))
 	testing.SetHeight(1)
 
-	h, err := Post(
+	h, err := Post(cross(cur),
 		"Which has many keys yet opens no lock?",
 		"alice",
 		"a piano has keys but no doors",
@@ -35,7 +35,7 @@ func TestPostAndSolve(cur realm, t *testing.T) {
 
 	// bob (a different user realm) solves with the correct answer
 	testing.SetRealm(testing.NewUserRealm(bob))
-	point, err := Solve(h, "a piano")
+	point, err := Solve(cross(cur), h, "a piano")
 	uassert.NoError(t, err)
 	uassert.Equal(t, point, 1)
 
@@ -52,7 +52,7 @@ func TestWrongAnswerFailsVerify(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(alice))
 	testing.SetHeight(2)
 
-	h, err := Post(
+	h, err := Post(cross(cur),
 		"I speak without a mouth and hear without ears. What am I?",
 		"alice",
 		"an echo has no sound of its own",
@@ -61,13 +61,13 @@ func TestWrongAnswerFailsVerify(cur realm, t *testing.T) {
 	uassert.NoError(t, err)
 
 	// a wrong answer does NOT verify against the commit hash
-	_, err = Solve(h, "a duck")
+	_, err = Solve(cross(cur), h, "a duck")
 	uassert.Error(t, err)
 	uassert.Equal(t, err.Error(), ErrNotVerified.Error())
 
 	// and the round stays open for a correct answer
 	testing.SetRealm(testing.NewUserRealm(bob))
-	point, err := Solve(h, "echo")
+	point, err := Solve(cross(cur), h, "echo")
 	uassert.NoError(t, err)
 	uassert.Equal(t, point, 1)
 }
@@ -76,21 +76,21 @@ func TestDoubleSolveFails(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(alice))
 	testing.SetHeight(3)
 
-	h, err := Post("What has one eye but cannot see?", "alice", "a needle", "a needle")
+	h, err := Post(cross(cur), "What has one eye but cannot see?", "alice", "a needle", "a needle")
 	uassert.NoError(t, err)
-	_, err = Solve(h, "a needle")
+	_, err = Solve(cross(cur), h, "a needle")
 	uassert.NoError(t, err)
 
 	// second solve by another user is rejected
 	testing.SetRealm(testing.NewUserRealm(bob))
-	_, err = Solve(h, "a needle")
+	_, err = Solve(cross(cur), h, "a needle")
 	uassert.Error(t, err)
 	uassert.Equal(t, err.Error(), ErrAlreadySolved.Error())
 }
 
 func TestUnknownHashFails(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(alice))
-	_, err := Solve("00112233445566778899001122334455", "x")
+	_, err := Solve(cross(cur), "00112233445566778899001122334455", "x")
 	uassert.Error(t, err)
 	uassert.Equal(t, err.Error(), ErrUnknownHash.Error())
 }
@@ -115,21 +115,21 @@ func TestLeaderboardOrdering(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(alice))
 
 	testing.SetHeight(10)
-	h1, _ := Post("Q1: many keys no lock?", "alice", "piano reason", "piano")
+	h1, _ := Post(cross(cur), "Q1: many keys no lock?", "alice", "piano reason", "piano")
 	testing.SetHeight(11)
-	h2, _ := Post("Q2: has one eye no sight?", "alice", "needle reason", "a needle")
+	h2, _ := Post(cross(cur), "Q2: has one eye no sight?", "alice", "needle reason", "a needle")
 	testing.SetHeight(12)
-	h3, _ := Post("Q3: falls but never breaks?", "alice", "water reason", "water")
+	h3, _ := Post(cross(cur), "Q3: falls but never breaks?", "alice", "water reason", "water")
 
 	// alice solves her own first round
-	_, err := Solve(h1, "piano")
+	_, err := Solve(cross(cur), h1, "piano")
 	uassert.NoError(t, err)
 
 	// bob solves the second and third
 	testing.SetRealm(testing.NewUserRealm(bob))
-	_, err = Solve(h2, "a needle")
+	_, err = Solve(cross(cur), h2, "a needle")
 	uassert.NoError(t, err)
-	_, err = Solve(h3, "water")
+	_, err = Solve(cross(cur), h3, "water")
 	uassert.NoError(t, err)
 
 	lb := Leaderboard()
@@ -155,7 +155,7 @@ func TestRenderHome(cur realm, t *testing.T) {
 func TestRenderWithRound(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(alice))
 	testing.SetHeight(99)
-	h, err := Post("Many keys, no lock?", "alice", "a piano", "piano")
+	h, err := Post(cross(cur), "Many keys, no lock?", "alice", "a piano", "piano")
 	uassert.NoError(t, err)
 	page := Render("s/" + h)
 	uassert.True(t, contains(page, h))
